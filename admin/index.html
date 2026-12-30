@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bubu · Tiendas web</title>
+<style>
+:root{--ac:#8b0000;--bd:#e5e7eb;--mut:#6b7280}
+*{box-sizing:border-box}body{margin:0;background:#f3f4f6;color:#1f2430;font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:#2b0606;color:#fff;padding:14px 20px;font:italic 700 21px Georgia,serif}
+main{max-width:1100px;margin:0 auto;padding:18px}
+.card{border:1px solid var(--bd);border-radius:12px;padding:14px;background:#fff;margin-bottom:14px}
+.b{font:inherit;font-weight:600;padding:8px 14px;border:1px solid var(--ac);border-radius:10px;background:var(--ac);color:#fff;cursor:pointer}.b.g{background:#fff;color:var(--ac)}
+.row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+label{display:flex;flex-direction:column;gap:3px;font-size:13px;font-weight:600}input{font:inherit;font-weight:400;padding:8px 10px;border:1px solid #cfd3da;border-radius:8px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--bd)}th{font-size:12px;color:var(--mut);text-transform:uppercase}
+.pill{display:inline-block;border:1px solid currentColor;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:600}.g{color:#15602b;background:#dcf3e1}.w{color:#7a4b00;background:#fdf3d0}
+.key{font-family:ui-monospace,Consolas,monospace;border:1px solid #15602b;background:#dcf3e1;border-radius:8px;padding:10px;margin-top:10px;word-break:break-all}
+.mut{color:var(--mut)}.err{color:#b91c1c}
+.pg{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:flex-end;margin:10px 0}.pg .mut:first-child{margin-right:auto;font-size:14px}.pg button{font:inherit;font-size:14px;min-width:36px;padding:6px 12px;border:1px solid var(--bd);border-radius:8px;background:#fff;cursor:pointer}.pg button:hover:not(:disabled):not(.on){border-color:var(--ac);color:var(--ac)}.pg button.on{background:var(--ac);border-color:var(--ac);color:#fff}.pg button:disabled{opacity:.4;cursor:default}
+</style>
+</head>
+<body>
+<header>Bubu · Tiendas web de los clientes</header>
+<main>
+<div class="card"><div class="row"><label>Servidor<input id="sv" placeholder="vacío = este mismo" style="min-width:280px"></label><label>Clave de administrador<input id="ak" type="password" value="" autocomplete="current-password"></label><button class="b g" id="ver">Ver tiendas</button><span class="err" id="er"></span></div></div>
+<div class="card mut">Las tiendas se crean solas la primera vez que el sistema del cliente publica con una licencia que trae <b>Web</b> y la dirección de la tienda (eso se carga en el panel de licencias). Acá solo se controlan. <div id="nueva"></div></div>
+<div class="card"><table id="t"><tr><td class="mut">Cargando…</td></tr></table><div id="pgw"></div></div>
+</main>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const SV=()=>{const v=$('#sv').value.trim().replace(/\/$/,'');try{localStorage.setItem('bubu_sv',v)}catch(e){}return v};try{document.addEventListener('DOMContentLoaded',()=>{})}catch(e){}
+const api=(p,o={})=>fetch(SV()+'/api/admin/locales'+p,{...o,headers:{'X-Admin':$('#ak').value,'Content-Type':'application/json'}}).then(async r=>{const j=await r.json();if(!r.ok)throw new Error(j.error);return j});
+const fd=d=>d?new Date(d).toLocaleString('es-AR'):'—';
+let TL=[],PG=0;const PS=50;
+function pager(t){const n=Math.ceil(t/PS);if(t<=PS)return'';let h='',pv=-1;for(let i=0;i<n;i++)if(i===0||i===n-1||Math.abs(i-PG)<=1){if(pv>=0&&i-pv>1)h+='<span class="mut">…</span>';h+=`<button class="${i===PG?'on':''}" data-pg="${i}">${i+1}</button>`;pv=i}return`<div class="pg"><span class="mut">Mostrando ${PG*PS+1}–${Math.min(t,PG*PS+PS)} de ${t}</span><button data-pg="${PG-1}" ${PG?'':'disabled'}>‹ Anterior</button>${h}<button data-pg="${PG+1}" ${PG<n-1?'':'disabled'}>Siguiente ›</button></div>`}
+async function ver(keep){$('#er').textContent='';try{if(!keep){const r=await api('');TL=r.locales}const locales=TL.slice(PG*PS,PG*PS+PS);$('#pgw').innerHTML=pager(TL.length);$('#t').innerHTML=`<tr><th>Tienda</th><th>Estado</th><th>Licencia web</th><th>Última publicación</th><th>Pedidos</th><th>Sin bajar</th><th>Clientes</th><th>Fotos</th><th></th></tr>`+locales.map(l=>`<tr><td><b>${esc(l.nombre)}</b><div class="mut">${esc(l.slug)}</div></td><td>${l.abierta?'<span class="pill g">Abierta</span>':'<span class="pill w">Cerrada</span>'}${l.activo?'':' <span class="pill w">Suspendida</span>'}</td><td>${l.lic_web?'Hasta '+esc((l.lic_e||'').split('-').reverse().join('/')):'<span class="mut">Sin módulo web</span>'}</td><td>${fd(l.pub)}</td><td>${l.pedidos}</td><td>${l.sinBajar}</td><td>${l.clientes}</td><td>${l.fotos||0} <span class="mut">(${((l.fotosBytes||0)/1048576).toFixed(1)} MB)</span></td><td><button class="b g" data-a="activo" data-s="${esc(l.slug)}" data-v="${l.activo?0:1}">${l.activo?'Suspender':'Reactivar'}</button> <button class="b g" data-a="liberar" data-s="${esc(l.slug)}" title="Si el cliente cambió todas sus PCs o la dirección quedó tomada por error">Liberar dirección</button></td></tr>`).join('');
+ document.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{try{const r=await api('/'+b.dataset.s,{method:'POST',body:JSON.stringify({accion:b.dataset.a,activo:+b.dataset.v})});if(b.dataset.a==='liberar')$('#nueva').innerHTML=`<div class="key">La dirección <b>${esc(b.dataset.s)}</b> quedó libre: la próxima PC que publique con una licencia válida para esa tienda la vuelve a reservar.</div>`;ver()}catch(e){$('#er').textContent=e.message}})}catch(e){$('#er').textContent=e.message}}
+/* por defecto: el servidor real si la página está en GitHub; vacío (este mismo) en la prueba local */
+try{$('#sv').value=localStorage.getItem('bubu_sv')||(/github\.io$/.test(location.hostname)?'https://bubushop-api.sistemafacturacionbubu.workers.dev':'')}catch(e){}$('#ver').onclick=()=>{PG=0;ver()};document.addEventListener('click',e=>{const b=e.target.closest('.pg button[data-pg]');if(b&&!b.disabled){PG=+b.dataset.pg;ver(1)}});
+ver();
+</script>
+</body>
+</html>
